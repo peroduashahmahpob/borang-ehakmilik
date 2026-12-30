@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ms"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Borang maklumat e-Hakmilik</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#d9d9d9;color:#000;color-scheme:light;font:16px/1.4 Archivo,Arial,sans-serif;padding:20px 16px 40px}
+main,nav{max-width:794px;margin:0 auto}
+main{background:#fff;min-height:1123px;padding:clamp(22px,7vw,64px);border-top:10px solid #000;display:flex;flex-direction:column}
+h1{font-size:clamp(30px,5vw,38px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 8px}
+p{margin:0}
+h2{font-size:17px;margin:26px 0 0;padding-bottom:6px;border-bottom:2px solid #000}
+.r{display:grid;grid-template-columns:30px minmax(0,205px) minmax(0,1.6fr);align-items:center;border-bottom:1px solid #bbb}
+.r span{color:#555}
+input,select{width:100%;height:44px;border:0;border-radius:0;background:#f3f3f3;color:#000;font:600 16px Archivo,Arial,sans-serif;padding:0 10px}
+.up{text-transform:uppercase}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #e4002b;outline-offset:-1px}
+footer{margin-top:auto;padding-top:28px;font-size:13px;color:#444}
+nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+button{min-height:44px;padding:0 18px;border:2px solid #000;background:#fff;color:#000;font:600 16px Archivo,Arial,sans-serif;cursor:pointer}
+#pdf{background:#e4002b;border-color:#e4002b;color:#fff}
+[hidden]{display:none!important}
+#msg{flex-basis:100%;font-size:15px;min-height:21px}
+#txt{width:100%;height:220px;font:15px/1.4 monospace}
+@media(max-width:560px){.r{grid-template-columns:28px minmax(0,1fr);padding:8px 0}.r input,.r select{grid-column:1/-1;margin-top:4px}main{min-height:0}}
+</style></head><body>
+<nav><button id="pdf" type="button" hidden>Simpan PDF A4</button><button id="copy" type="button">Salin maklumat</button><button id="clear" type="button">Kosongkan</button><p id="msg" role="status"></p><textarea id="txt" aria-label="Teks untuk disalin" readonly hidden></textarea></nav>
+<main><h1>Maklumat untuk e-Hakmilik JPJ</h1><p>Isi semua maklumat yang ada. Biarkan kosong jika belum diterima.</p>
+<form id="f" autocomplete="off"></form>
+<footer>Borang pengumpulan maklumat sahaja. Bukan dokumen rasmi JPJ atau bank.</footer></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>{
+const $=i=>document.getElementById(i);
+const G=[['Pembeli',[['hirer',"Hirer's Name"],['nric','NRIC/Passport No.'],['advisor','Sales Advisor Name'],['category','Owner Category']]],
+['Kenderaan',[['vehicle','Description of Vehicle'],['engine','Engine No.'],['chassis','Chassis No.'],['year','Year Make','num']]],
+['Pembiayaan',[['louref','LOU Reference No.'],['loudate','LOU Date','date'],['tenure','Tenure (bulan)','num'],['price','Purchase Price (RM)','rm']]],
+['Insurans',[['insured','Insurance Sum Insured (RM)','rm'],['premium','Insurance Premium (RM)','rm']]]];
+let n=0;
+$('f').innerHTML=G.map(([t,a])=>`<h2>${t}</h2>`+a.map(([id,l,k])=>`<div class="r"><span>${++n})</span><label for="${id}">${l}</label><input id="${id}" ${k==='date'?'type="datetime-local"':k==='num'?'inputmode="numeric"':k==='rm'?'inputmode="decimal"':'class="up"'}></div>`).join('')).join('');
+const val=(id,k)=>{const v=$(id).value.trim();if(!v)return'';
+ if(k==='date'){const[d,t]=v.split('T');return d.split('-').reverse().join('/')+' '+t}
+ if(k==='rm'){const x=Number(v.replace(/[,\s]|rm/gi,''));return Number.isFinite(x)?x.toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2}):v}
+ return k?v:v.toUpperCase()};
+const say=t=>$('msg').textContent=t;
+$('f').onsubmit=e=>e.preventDefault();
+$('copy').onclick=async()=>{let i=0;const s='MAKLUMAT UNTUK E-HAKMILIK JPJ\n'+G.map(([t,a])=>'\n'+t+'\n'+a.map(([id,l,k])=>`${++i}) ${l}: ${val(id,k)||'-'}`).join('\n')).join('\n');
+ try{await navigator.clipboard.writeText(s);$('txt').hidden=true;say('Maklumat disalin. Boleh tampal dalam WhatsApp atau e-mel.')}
+ catch{$('txt').value=s;$('txt').hidden=false;$('txt').select();say('Salin teks di bawah.')}};
+let arm=0;
+$('clear').onclick=()=>{if(!arm){arm=setTimeout(()=>{arm=0;$('clear').textContent='Kosongkan'},4000);$('clear').textContent='Tekan lagi untuk padam';return}
+ clearTimeout(arm);arm=0;$('clear').textContent='Kosongkan';document.querySelectorAll('#f input').forEach(e=>{e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))});$('txt').value='';$('txt').hidden=true;say('Borang dikosongkan.')};
+const make=()=>{const d=new jspdf.jsPDF({unit:'mm',format:'a4'});let y=30,i=0;
+ d.setFillColor(0);d.rect(20,16,170,2,'F');d.setFont('helvetica','bold');d.setFontSize(18);d.text('Maklumat untuk e-Hakmilik JPJ',20,y);y+=13;
+ for(const[t,a]of G){d.setFont('helvetica','bold');d.setFontSize(12);d.text(t,20,y);d.setDrawColor(0);d.setLineWidth(.5);d.line(20,y+2,190,y+2);y+=9;
+  for(const[id,l,k]of a){d.setFontSize(10.5);d.setFont('helvetica','normal');d.text(`${++i})`,20,y);d.text(l,29,y);d.text(':',82,y);d.setFont('helvetica','bold');
+   const s=d.splitTextToSize(val(id,k),102).slice(0,3);if(s.length)d.text(s,87,y);y+=Math.max(0,s.length-1)*4.5;d.setDrawColor(190);d.setLineWidth(.2);d.line(20,y+2.8,190,y+2.8);y+=9}
+  y+=5}
+ d.setFont('helvetica','normal');d.setFontSize(8.5);d.text('Borang pengumpulan maklumat sahaja. Bukan dokumen rasmi JPJ atau bank.',20,284);return d};
+if(window.jspdf){$('pdf').hidden=false;$('pdf').onclick=()=>{try{make().save('maklumat-e-hakmilik.pdf');say('PDF A4 dimuat turun.')}catch{say('PDF gagal dibuat. Guna Salin maklumat.')}}}
+}</script>
+</body></html>
